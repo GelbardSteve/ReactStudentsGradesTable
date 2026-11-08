@@ -1,12 +1,7 @@
 [
   {
-    "project": "projectA",
-    "specs": "specs/projectA",
+    "project": "admin",
+    "specs": "specs/admin",
     "user": { "email": "admin@example.com", "password": "admin" }
-  },
-  {
-    "project": "projectB",
-    "specs": "specs/projectB",
-    "user": { "email": "userb@example.com", "password": "userb-pass" }
   }
 ]

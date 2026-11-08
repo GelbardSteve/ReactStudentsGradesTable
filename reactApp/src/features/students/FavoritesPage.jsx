@@ -61,7 +61,7 @@ export const FavoritesPage = () => {
             const { id, name, student_number, grades, class_name } = user;
 
             return (
-              <FavoriteCard key={id} $accent={accentFor(id)}>
+              <FavoriteCard key={id} $accent={accentFor(id)} data-test-specifier="favoriteCard">
                 <CardHeader>
                   <Avatar $accent={accentFor(id)} aria-hidden="true">
                     {initialsOf(name)}

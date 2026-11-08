@@ -1,6 +1,10 @@
 import type { ApiClient } from '../../../api/ApiClient';
 import type { LoginPage } from '../../pages/login/LoginPage';
+import type { FavoritesPage } from '../../pages/favorite/FavoritesPage';
 import type { ClassesPage } from '../../pages/table/ClassesPage';
+import type { EditStudentModal } from '../../pages/table/EditStudentModal';
+import type { GradesModal } from '../../pages/table/GradesModal';
+import type { StudentsPage } from '../../pages/table/StudentsPage';
 import type { AllureStatus } from '../enums/enums';
 
 export interface User {
@@ -32,16 +36,35 @@ export interface ClassItem {
 
 // Creates classes for a test and deletes them all when the test ends
 export interface ClassFactory {
-  create(api?: ApiClient): Promise<ClassItem>;
+  create(): Promise<ClassItem>;
 }
+
+// A student as the API returns it (POST/PUT /students)
+export interface Student {
+  id: number;
+  class_id: number;
+  name: string;
+  student_number: number;
+  email: string;
+  // Free text like "Algebra: 92, Geometry: 88"
+  grades: string;
+  favorites: number;
+}
+
+// The fields a user can change in the Edit Student modal
+export type StudentUpdate = Pick<Student, 'name' | 'email' | 'grades'>;
 
 export interface Fixtures {
   api: ApiClient;
-  apiFor: (project: string) => ApiClient;
   classFactory: ClassFactory;
   testClass: ClassItem;
+  testStudent: Student;
   loginPage: LoginPage;
   classesPage: ClassesPage;
+  studentsPage: StudentsPage;
+  editStudentModal: EditStudentModal;
+  gradesModal: GradesModal;
+  favoritesPage: FavoritesPage;
   failureAnalysis: void;
 }
 

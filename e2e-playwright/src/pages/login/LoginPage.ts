@@ -3,7 +3,6 @@ import { User } from '../../types/interfaces/interfaces';
 import { BasePage } from '../BasePage';
 
 export class LoginPage extends BasePage {
-  // HashRouter: the login page is the root route
   protected readonly path = '/#/';
 
   readonly loginTab: Locator;
