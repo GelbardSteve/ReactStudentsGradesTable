@@ -1,5 +1,4 @@
-import { useMutation } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import { apiClient, getErrorMessage } from '../../api/client';
 import './Login.css';
@@ -10,18 +9,14 @@ export const VerifyEmailPage = () => {
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token');
 
-  const { mutate: verify, isSuccess, isError, error } = useMutation({
-    mutationFn: async () => (await apiClient.post('/auth/verify', { token })).data,
+  // A query (not a mutation + effect) so StrictMode's double mount shares one request and still gets its result
+  const { isSuccess, isError, error } = useQuery({
+    queryKey: ['verifyEmail', token],
+    queryFn: async () => (await apiClient.post('/auth/verify', { token })).data,
+    enabled: Boolean(token),
+    retry: false,
+    staleTime: Infinity,
   });
-
-  // The token is single-use, so StrictMode's second effect run must not send it again
-  const hasSent = useRef(false);
-  useEffect(() => {
-    if (token && !hasSent.current) {
-      hasSent.current = true;
-      verify();
-    }
-  }, [token, verify]);
 
   let content;
   if (!token || isError) {

@@ -1,32 +1,31 @@
 const crypto = require('node:crypto');
 const bcrypt = require('bcryptjs');
+const { isValidEmail, normalizeEmail } = require('../lib/email');
 const { sendVerificationEmail } = require('../lib/mailer');
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SESSION_DAYS = 7;
 const VERIFICATION_HOURS = 24;
 
 const newToken = () => crypto.randomBytes(32).toString('hex');
-const normalizeEmail = (email) => (typeof email === 'string' ? email.trim().toLowerCase() : '');
 const verifyLink = (token) => `${process.env.APP_URL || 'http://localhost:3000'}/#/verify?token=${token}`;
 
 module.exports = (app, mysqlConnection, requireAdmin) => {
   const db = mysqlConnection.promise();
 
-  // Gives the admin a fresh verification token and emails the link
+  // Gives the admin a fresh verification token and emails the link; returns whether the email was really sent
   const startVerification = async (adminId, email) => {
     const token = newToken();
     await db.query(
       'UPDATE admins SET verification_token = ?, verification_expires = NOW() + INTERVAL ? HOUR WHERE id = ?',
       [token, VERIFICATION_HOURS, adminId]
     );
-    await sendVerificationEmail(email, verifyLink(token));
+    return sendVerificationEmail(email, verifyLink(token));
   };
 
   app.post('/auth/signup', async (req, res) => {
     const email = normalizeEmail(req.body.email);
     const { password } = req.body;
-    if (!EMAIL_PATTERN.test(email)) {
+    if (!isValidEmail(email)) {
       return res.status(400).json({ error: 'A valid email is required' });
     }
     if (typeof password !== 'string' || password.length < 8) {
@@ -50,8 +49,16 @@ module.exports = (app, mysqlConnection, requireAdmin) => {
         adminId = result.insertId;
       }
 
-      await startVerification(adminId, email);
-      res.status(201).json({ message: 'Check your inbox to verify your email' });
+      let emailSent;
+      try {
+        emailSent = await startVerification(adminId, email);
+      } catch (err) {
+        console.error('Verification email error:', err);
+        return res.status(502).json({
+          error: 'Your account was created, but the verification email could not be sent. Please try again in a few minutes.',
+        });
+      }
+      res.status(201).json({ message: 'Check your inbox to verify your email', emailSent });
     } catch (err) {
       console.error('Signup error:', err);
       res.status(500).json({ error: 'Could not complete sign up' });
@@ -65,14 +72,15 @@ module.exports = (app, mysqlConnection, requireAdmin) => {
     }
 
     try {
-      const [result] = await db.query(
-        `UPDATE admins SET is_verified = 1, verification_token = NULL, verification_expires = NULL
-         WHERE verification_token = ? AND verification_expires > NOW()`,
+      // The token is kept until it expires, so opening the same link again still answers "verified"
+      const [rows] = await db.query(
+        'SELECT id FROM admins WHERE verification_token = ? AND verification_expires > NOW()',
         [token]
       );
-      if (!result.affectedRows) {
+      if (!rows.length) {
         return res.status(400).json({ error: 'Invalid or expired link' });
       }
+      await db.query('UPDATE admins SET is_verified = 1 WHERE id = ?', [rows[0].id]);
       res.json({ verified: true });
     } catch (err) {
       console.error(err);

@@ -104,7 +104,8 @@
 }
 
 .success-message,
-.info-message {
+.info-message,
+.warning-message {
   padding: 12px;
   border-radius: 8px;
   margin-bottom: 20px;
@@ -116,6 +117,12 @@
   background: #d4edda;
   color: #155724;
   border: 1px solid #c3e6cb;
+}
+
+.warning-message {
+  background: #fff3cd;
+  color: #856404;
+  border: 1px solid #ffeeba;
 }
 
 .info-message {

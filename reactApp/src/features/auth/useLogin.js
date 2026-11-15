@@ -41,6 +41,7 @@ export const useSignUp = () => {
 
   return {
     signUp: mutation.mutate,
+    data: mutation.data,
     isLoading: mutation.isLoading,
     isSuccess: mutation.isSuccess,
     error: mutation.error,

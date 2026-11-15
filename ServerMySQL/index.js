@@ -1,5 +1,13 @@
 const fs = require('node:fs');
 const path = require('node:path');
+
+// Load local env vars from .env if present; see .env.example.
+// Must run before the other requires: some modules (e.g. lib/mailer.js) read process.env when they are loaded.
+const envPath = path.join(__dirname, '.env');
+if (fs.existsSync(envPath)) {
+  process.loadEnvFile(envPath);
+}
+
 const mysql = require('mysql2');
 const express = require('express');
 const app = express();
@@ -7,12 +15,6 @@ const cors = require('cors');
 const getFunc = require('./exportsFunctions');
 const createRequireAdmin = require('./middleware/requireAdmin');
 const mountAi = require('./ai');
-
-// Load local env vars (DB credentials) from .env if present; see .env.example
-const envPath = path.join(__dirname, '.env');
-if (fs.existsSync(envPath)) {
-  process.loadEnvFile(envPath);
-}
 
 if (!process.env.DB_PASSWORD) {
   console.error('Missing DB_PASSWORD. Copy .env.example to .env and fill it in.');

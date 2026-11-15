@@ -13,9 +13,21 @@ export const SignUpForm = () => {
     getValues,
   } = useForm({ mode: 'onChange' });
 
-  const { signUp, isLoading, isSuccess, error } = useSignUp();
+  const { signUp, data, isLoading, isSuccess, error } = useSignUp();
 
   const onSubmit = ({ email, password }) => signUp({ email, password });
+
+  // The server could not email the link (sending is not configured), so "check your inbox" would be wrong
+  if (isSuccess && data?.emailSent === false) {
+    return (
+      <div className="form-content" data-test-specifier="signupEmailNotSent">
+        <div className="warning-message" role="alert">
+          Your account was created, but email sending is not set up on this server, so no verification email was
+          sent. Ask the administrator, or find the link in the server log.
+        </div>
+      </div>
+    );
+  }
 
   if (isSuccess) {
     return (

@@ -1,6 +1,6 @@
+const { isValidEmail, normalizeEmail } = require('../lib/email');
 const { ServiceError, parseId } = require('./ServiceError');
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const STUDENT_COLUMNS = 's.id, s.class_id, s.name, s.student_number, s.email, s.grades, s.favorites, s.last_emailed_at';
 // Upper bound for search results, so a vague question can't pull the whole table
 const SEARCH_LIMIT = 200;
@@ -14,10 +14,9 @@ const requireId = (value, label) => {
 };
 
 const requireEmail = (email) => {
-  if (typeof email !== 'string' || !EMAIL_PATTERN.test(email.trim())) {
-    throw new ServiceError(400, 'A valid email is required');
-  }
-  return email.trim().toLowerCase();
+  const clean = normalizeEmail(email);
+  if (!isValidEmail(clean)) throw new ServiceError(400, 'A valid email is required');
+  return clean;
 };
 
 module.exports = (db) => {
