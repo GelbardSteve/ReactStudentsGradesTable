@@ -67,47 +67,22 @@ jobs:
           mysql -h 127.0.0.1 -uroot -proot < students/schema.sql
           mysql -h 127.0.0.1 -uroot -proot < students/seed.sql
 
-      # API server on :4000 (emails are printed to the log, no RESEND_API_KEY)
-      - name: Start API server
-        working-directory: ServerMySQL
-        env:
-          DB_HOST: 127.0.0.1
-          DB_USER: root
-          DB_PASSWORD: root
-          DB_NAME: stevegel_students
-          PORT: 4000
-          APP_URL: http://localhost:3000
+      - name: Install dependencies
         run: |
-          npm ci
-          nohup node index.js > ../server.log 2>&1 &
+          npm ci --prefix ServerMySQL
+          npm ci --prefix reactApp
+          npm ci --prefix e2e-playwright
+          cd e2e-playwright && npx playwright install --with-deps chromium
 
-      # React app on :3000, built against the local API
-      - name: Build and serve React app
-        working-directory: reactApp
-        env:
-          REACT_APP_API_URL: http://localhost:4000
-          CI: false # CRA would otherwise fail the build on lint warnings
-        run: |
-          npm ci
-          npm run build
-          nohup python3 -m http.server 3000 --directory build > ../web.log 2>&1 &
-
-      - name: Wait for app and API
-        run: |
-          for url in http://localhost:4000/classes http://localhost:3000; do
-            timeout 60 bash -c "until curl -s -o /dev/null $url; do sleep 1; done" || { echo "$url is not up"; exit 1; }
-          done
-
-      - name: Install E2E dependencies
-        working-directory: e2e-playwright
-        run: |
-          npm ci
-          npx playwright install --with-deps chromium
-
+      # Playwright starts the API and the React app itself (webServer in playwright.config.ts)
       - name: Run E2E tests
         working-directory: e2e-playwright
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          DB_HOST: 127.0.0.1
+          DB_USER: root
+          DB_PASSWORD: root
+          DB_NAME: stevegel_students
         run: npx playwright test
 
       # Results, AI analysis of failures and the report link, shown on the run summary page
@@ -135,12 +110,6 @@ jobs:
             e2e-playwright/test-results/
           retention-days: 14
 
-      - name: Server logs
-        if: ${{ failure() }}
-        run: |
-          echo "::group::API server log"; cat server.log; echo "::endgroup::"
-          echo "::group::Web server log"; cat web.log; echo "::endgroup::"
-
   # Publishes the Allure report to GitHub Pages and links it on the PR (no zip download)
   publish-report:
     needs: e2e
@@ -155,6 +124,17 @@ jobs:
       cancel-in-progress: false
 
     steps:
+      # Only the publish script is needed from the repo
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: e2e-playwright/report
+          path: repo
+
+      # Node 24 runs the TypeScript script directly (type stripping)
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
       - uses: actions/download-artifact@v8
         with:
           name: allure-report
@@ -176,38 +156,10 @@ jobs:
             git init --quiet -b gh-pages pages
             git -C pages remote add origin "$REPO_URL"
           fi
+
+          node repo/e2e-playwright/report/publishPages.ts pages new-report
+
           cd pages
-
-          # Folders are named <date>_<run id>; delete reports older than 14 days
-          CUTOFF=$(date -u -d '14 days ago' +%F)
-          for dir in reports/*/; do
-            [ -d "$dir" ] && [[ "$(basename "$dir")" < "$CUTOFF" ]] && rm -rf "$dir"
-          done
-
-          mkdir -p "$REPORT_DIR"
-          cp -R ../new-report/. "$REPORT_DIR"
-          touch .nojekyll
-
-          # Short description of this run, shown on the home page
-          STATUS=$([ "$RESULT" = success ] && echo '✅ passed' || echo '❌ failed')
-          echo "$(date -u +%H:%M) UTC · ${PR_NUMBER:+PR #$PR_NUMBER · }$BRANCH · $STATUS" > "$REPORT_DIR/run-info.txt"
-
-          # Home page (the site's main address): all reports, newest first
-          {
-            echo '<!DOCTYPE html><html><head><meta charset="utf-8"><title>E2E reports</title>'
-            echo '<style>body{font-family:system-ui,sans-serif;max-width:720px;margin:40px auto;padding:0 16px}li{margin:8px 0}</style>'
-            echo '</head><body><h1>E2E Allure reports</h1><ul>'
-            for dir in $(ls -1 reports | sort -r); do
-              info=''
-              # Reports published before run-info.txt existed have no description
-              if [ -f "reports/$dir/run-info.txt" ]; then
-                info=$(sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g' "reports/$dir/run-info.txt")
-              fi
-              echo "<li><a href=\"reports/$dir/\">${dir%%_*}</a> ${info:+· $info}</li>"
-            done
-            echo '</ul></body></html>'
-          } > index.html
-
           git add -A
           git commit --quiet -m "Allure report for run ${{ github.run_id }}"
           git push --quiet origin gh-pages

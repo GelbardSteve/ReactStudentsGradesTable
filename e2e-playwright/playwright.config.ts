@@ -8,6 +8,10 @@ import { authFile } from './src/utils/authState';
 import { UserOptions } from './src/types/interfaces/interfaces';
 import testRunData from './testRunData/testRunData.json';
 
+const isCI = !!process.env.CI;
+const baseURL = process.env.BASE_URL ?? 'http://localhost:3000';
+const apiURL = process.env.API_URL ?? 'http://localhost:4000';
+
 /**
  * See https://playwright.dev/docs/test-configuration.
  */
@@ -28,13 +32,46 @@ export default defineConfig<UserOptions>({
   ],
 
   use: {
-    baseURL: process.env.BASE_URL ?? 'http://localhost:3000',
+    baseURL,
     testIdAttribute: 'data-test-specifier',
     headless: true,
     video: 'retain-on-failure',
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
   },
+
+  // Starts the API and the React app before the tests and stops them after.
+  // Locally, servers that are already running are reused.
+  webServer: [
+    {
+      name: 'API',
+      cwd: path.resolve(__dirname, '../ServerMySQL'),
+      command: 'node index.js',
+      url: `${apiURL}/classes`,
+      reuseExistingServer: !isCI,
+      timeout: 60_000,
+      // Emails are printed to the log when there is no RESEND_API_KEY
+      stdout: 'pipe',
+      env: { PORT: new URL(apiURL).port, APP_URL: baseURL },
+    },
+    {
+      name: 'Web',
+      cwd: path.resolve(__dirname, '../reactApp'),
+      // CI: production build served as static files. Locally: the dev server.
+      command: isCI
+        ? `npm run build && python3 -m http.server ${new URL(baseURL).port} --directory build 2>/dev/null`
+        : 'npm start',
+      url: baseURL,
+      reuseExistingServer: !isCI,
+      timeout: 180_000,
+      env: {
+        REACT_APP_API_URL: apiURL,
+        PORT: new URL(baseURL).port,
+        BROWSER: 'none',
+        CI: 'false', // CRA would otherwise fail the build on lint warnings
+      },
+    },
+  ],
 
   projects: [
     // Logs in once per user and saves each user's auth.json

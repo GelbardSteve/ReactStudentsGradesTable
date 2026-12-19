@@ -1,7 +1,7 @@
 const createClassesService = require('../services/classesService');
 const { sendError } = require('../services/ServiceError');
 
-// The SQL and admin scoping live in services/classesService.js, shared with the AI assistant's tools
+// The SQL and admin scoping live in services/classesService.js
 module.exports = (app, mysqlConnection, requireAdmin) => {
   const classes = createClassesService(mysqlConnection.promise());
 

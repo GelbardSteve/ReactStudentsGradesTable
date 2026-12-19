@@ -2,7 +2,7 @@ const { sendGradesEmail } = require('../lib/mailer');
 const createStudentsService = require('../services/studentsService');
 const { sendError } = require('../services/ServiceError');
 
-// The SQL and admin scoping live in services/studentsService.js, shared with the AI assistant's tools
+// The SQL and admin scoping live in services/studentsService.js
 module.exports = (app, mysqlConnection, requireAdmin) => {
   const students = createStudentsService(mysqlConnection.promise());
 
