@@ -1,4 +1,7 @@
-import type { ApiClient } from '../../../api/ApiClient';
+import type { APIRequestContext } from '@playwright/test';
+import type { ApiClient } from '../../../api/apiClient/apiClient';
+import type { ClassesService } from '../../../api/services/classesService';
+import type { StudentsService } from '../../../api/services/studentsService';
 import type { LoginPage } from '../../pages/login/LoginPage';
 import type { FavoritesPage } from '../../pages/favorite/FavoritesPage';
 import type { ClassesPage } from '../../pages/table/ClassesPage';
@@ -12,31 +15,25 @@ export interface User {
   password: string;
 }
 
-// One entry of testRunData.json: a user and the project (specs folder) it owns
-export interface TestRunProject {
-  project: string;
-  specs: string;
-  user: User;
-}
-
-// Set per Playwright project in playwright.config.ts
-export interface UserOptions {
-  user: User;
-}
-
 export interface LoginResponse {
   token: string;
   email: string;
 }
 
+export interface LogoutResponse {
+  loggedOut: boolean;
+}
+
 export interface ClassItem {
   id: number;
   name: string;
+  // Only in GET /classes
+  student_count?: number;
 }
 
-// Creates classes for a test and deletes them all when the test ends
-export interface ClassFactory {
-  create(): Promise<ClassItem>;
+// DELETE /classes/:id and /students/:id
+export interface Deleted {
+  deleted: boolean;
 }
 
 // A student as the API returns it (POST/PUT /students)
@@ -51,14 +48,28 @@ export interface Student {
   favorites: number;
 }
 
+// What is sent to create a student (POST /classes/:classId/students)
+export type NewStudent = Pick<Student, 'name' | 'student_number' | 'email' | 'grades'>;
+
 // The fields a user can change in the Edit Student modal
 export type StudentUpdate = Pick<Student, 'name' | 'email' | 'grades'>;
 
-export interface Fixtures {
-  api: ApiClient;
-  classFactory: ClassFactory;
+// Fixtures for API tests (fixtures/api.fixtures.ts)
+export interface ApiFixtures {
+  classesService: ClassesService;
+  studentsService: StudentsService;
   testClass: ClassItem;
   testStudent: Student;
+}
+
+// Created once per worker and shared by all its tests
+export interface ApiWorkerFixtures {
+  apiRequest: APIRequestContext;
+  api: ApiClient;
+}
+
+// Fixtures for UI tests (fixtures/ui.fixtures.ts)
+export interface UiFixtures {
   loginPage: LoginPage;
   classesPage: ClassesPage;
   studentsPage: StudentsPage;

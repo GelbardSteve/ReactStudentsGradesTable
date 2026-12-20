@@ -1,5 +1,6 @@
 import * as allure from 'allure-js-commons';
-import { expect, test } from '../../fixtures';
+import { config } from '../../../config/config';
+import { expect, test } from '../../../fixtures/ui.fixtures';
 
 test.describe('Login', () => {
   test.beforeEach(async ({ loginPage }) => {
@@ -8,17 +9,17 @@ test.describe('Login', () => {
     await loginPage.open();
   });
 
-  test('admin can log in with valid credentials', async ({ page, loginPage, user }) => {
+  test('admin can log in with valid credentials', async ({ page, loginPage }) => {
     await allure.severity(allure.Severity.BLOCKER);
-    await loginPage.login(user);
+    await loginPage.login(config.user);
 
     await expect(page).toHaveURL(/#\/classes$/);
     expect(await page.evaluate(() => localStorage.getItem('adminToken'))).toBeTruthy();
   });
 
-  test('wrong password shows an error', async ({ page, loginPage, user }) => {
+  test('wrong password shows an error', async ({ page, loginPage }) => {
     await allure.severity(allure.Severity.CRITICAL);
-    await loginPage.login({ email: user.email, password: `${user.password}-wrong` });
+    await loginPage.login({ email: config.user.email, password: `${config.user.password}-wrong` });
 
     await loginPage.expectError('Invalid email or password');
     await expect(page).toHaveURL(/#\/$/);

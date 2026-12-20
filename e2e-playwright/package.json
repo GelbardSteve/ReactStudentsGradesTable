@@ -11,7 +11,9 @@
     "allure:generate": "npm run allure:keep-history && allure generate allure-results --clean -o allure-report",
     "allure:open": "allure open allure-report",
     "dockerImage": "docker build -t playwright-docker-demo .",
-    "test:login": "npm run allure:clean && playwright test specs/VerifyLogin.spec.ts",
+    "test:api": "playwright test --project=api",
+    "test:ui": "playwright test --project='ui-*'",
+    "test:login": "npm run allure:clean && playwright test specs/ui/auth",
     "typecheck": "tsc --noEmit"
   },
   "keywords": [],

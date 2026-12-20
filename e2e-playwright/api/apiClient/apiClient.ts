@@ -1,6 +1,6 @@
 import { APIRequestContext, APIResponse, expect } from '@playwright/test';
 
-export const API_URL = process.env.API_URL ?? 'http://localhost:4000';
+type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
 
 export class ApiClient {
   private token?: string;
@@ -11,24 +11,30 @@ export class ApiClient {
     this.token = token;
   }
 
-  async post<T>(path: string, data?: unknown): Promise<T> {
-    const response = await this.request.post(`${API_URL}${path}`, { data, headers: this.headers() });
-    return this.parse<T>(response);
+  // The raw response, not checked: for tests that expect an error status (401, 404, 409...)
+  send(method: Method, path: string, data?: unknown): Promise<APIResponse> {
+    return this.request.fetch(path, { method, data, headers: this.headers() });
   }
 
   async get<T>(path: string): Promise<T> {
-    const response = await this.request.get(`${API_URL}${path}`, { headers: this.headers() });
-    return this.parse<T>(response);
+    return this.parse<T>(await this.send('GET', path));
+  }
+
+  async post<T>(path: string, data?: unknown): Promise<T> {
+    return this.parse<T>(await this.send('POST', path, data));
+  }
+
+  async put<T>(path: string, data?: unknown): Promise<T> {
+    return this.parse<T>(await this.send('PUT', path, data));
   }
 
   async delete<T>(path: string): Promise<T> {
-    const response = await this.request.delete(`${API_URL}${path}`, { headers: this.headers() });
-    return this.parse<T>(response);
+    return this.parse<T>(await this.send('DELETE', path));
   }
 
   // For cleanup: an item the test already deleted (404) counts as deleted
   async deleteIfExists(path: string): Promise<void> {
-    const response = await this.request.delete(`${API_URL}${path}`, { headers: this.headers() });
+    const response = await this.send('DELETE', path);
     if (response.status() !== 404) expect(response, `${response.url()} -> ${response.status()}`).toBeOK();
   }
 

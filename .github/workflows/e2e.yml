@@ -40,6 +40,9 @@ jobs:
     env:
       BASE_URL: http://localhost:3000
       API_URL: http://localhost:4000
+      # Demo user from students/seed.sql (e2e-playwright/.env is not in git)
+      ADMIN_EMAIL: admin@example.com
+      ADMIN_PASSWORD: admin
 
     steps:
       - uses: actions/checkout@v7
@@ -61,7 +64,7 @@ jobs:
             reactApp/package-lock.json
             e2e-playwright/package-lock.json
 
-      # Database: schema + demo data (includes the admin user from testRunData.json)
+      # Database: schema + demo data (includes the admin user from e2e-playwright/.env)
       - name: Create database
         run: |
           mysql -h 127.0.0.1 -uroot -proot < students/schema.sql

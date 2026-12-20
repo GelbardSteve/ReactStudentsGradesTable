@@ -1,5 +1,5 @@
 import * as allure from 'allure-js-commons';
-import { test } from '../../fixtures';
+import { test } from '../../../fixtures/ui.fixtures';
 
 test('deletes a student from the table', async ({ studentsPage, testStudent }) => {
   await allure.epic('Students');

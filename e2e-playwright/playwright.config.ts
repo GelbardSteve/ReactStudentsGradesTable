@@ -1,34 +1,29 @@
-import dotenv from 'dotenv';
 import path from 'path';
-
-dotenv.config({ path: path.resolve(__dirname, '.env') });
-
 import { defineConfig, devices } from '@playwright/test';
+import { config } from './config/config';
 import { authFile } from './src/utils/authState';
-import { UserOptions } from './src/types/interfaces/interfaces';
-import testRunData from './testRunData/testRunData.json';
 
-const isCI = !!process.env.CI;
-const baseURL = process.env.BASE_URL ?? 'http://localhost:3000';
-const apiURL = process.env.API_URL ?? 'http://localhost:4000';
+const { isCI, baseURL, apiURL } = config;
 
 /**
  * See https://playwright.dev/docs/test-configuration.
  */
-export default defineConfig<UserOptions>({
+export default defineConfig({
   testDir: './specs',
   testMatch: '**/*.spec.ts',
   globalTeardown: './global-teardown.ts',
   fullyParallel: true,
   /* Fail the build on CI if you accidentally left test.only in the source code. */
-  forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 2 : 0,
+  forbidOnly: isCI,
+  retries: isCI ? 2 : 0,
   workers: 8,
 
   reporter: [
     ['list'],
     ['html', { outputFolder: 'playwright-report', open: 'never' }],
     ['allure-playwright', { resultsDir: 'allure-results' }],
+    // Read by Jenkins (junit step in Jenkinsfile) for its test results page
+    ['junit', { outputFile: 'results/junit.xml' }],
   ],
 
   use: {
@@ -73,19 +68,23 @@ export default defineConfig<UserOptions>({
     },
   ],
 
+  // API and UI tests run on their own: npm run test:api / npm run test:ui (or both: npx playwright test)
   projects: [
-    // Logs in once per user and saves each user's auth.json
-    { name: 'setup', testMatch: /auth\.setup\.ts/ },
+    // API tests: no browser, no saved login (fixtures/api.fixtures.ts)
+    { name: 'api', testDir: './specs/api' },
 
-    // Login tests must start logged out: no saved session
-    { name: 'auth', testDir: './specs/auth', use: { ...devices['Desktop Chrome'], user: testRunData[0].user } },
+    // UI: logs in once and saves the session to auth.json for ui-admin
+    { name: 'ui-setup', testDir: './specs/ui', testMatch: /auth\.setup\.ts/ },
 
-    // One project per user, from testRunData.json; all run in parallel
-    ...testRunData.map(({ project, specs, user }) => ({
-      name: project,
-      testDir: path.resolve(__dirname, specs),
-      dependencies: ['setup'],
-      use: { ...devices['Desktop Chrome'], storageState: authFile(project), user },
-    })),
+    // UI login tests must start logged out: no saved session
+    { name: 'ui-auth', testDir: './specs/ui/auth', use: { ...devices['Desktop Chrome'] } },
+
+    // UI tests that start logged in (saved by ui-setup)
+    {
+      name: 'ui-admin',
+      testDir: './specs/ui/admin',
+      dependencies: ['ui-setup'],
+      use: { ...devices['Desktop Chrome'], storageState: authFile },
+    },
   ],
 });
