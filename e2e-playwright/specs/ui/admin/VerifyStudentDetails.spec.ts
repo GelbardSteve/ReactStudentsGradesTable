@@ -1,5 +1,5 @@
 import * as allure from 'allure-js-commons';
-import { test } from '../../fixtures';
+import { test } from '../../../fixtures/ui.fixtures';
 
 test('shows the details of a student created via API', async ({ studentsPage, gradesModal, testStudent }) => {
   await allure.epic('Students');

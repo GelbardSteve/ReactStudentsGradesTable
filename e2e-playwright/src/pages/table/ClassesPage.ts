@@ -25,8 +25,4 @@ export class ClassesPage extends BasePage {
   async expectClassVisible(className: string) {
     await expect(this.row(className)).toBeVisible();
   }
-
-  async expectClassNotListed(className: string) {
-    await expect(this.row(className)).toHaveCount(0);
-  }
 }

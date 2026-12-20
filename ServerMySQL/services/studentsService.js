@@ -2,8 +2,6 @@ const { isValidEmail, normalizeEmail } = require('../lib/email');
 const { ServiceError, parseId } = require('./ServiceError');
 
 const STUDENT_COLUMNS = 's.id, s.class_id, s.name, s.student_number, s.email, s.grades, s.favorites, s.last_emailed_at';
-// Upper bound for search results, so a vague question can't pull the whole table
-const SEARCH_LIMIT = 200;
 
 // Every query is scoped with admin_id, so an admin can only see and change their own students.
 // "Not found" and "not yours" both throw 404 on purpose.
@@ -42,28 +40,6 @@ module.exports = (db) => {
       const [rows] = await db.query(
         `SELECT ${STUDENT_COLUMNS} FROM students s WHERE s.class_id = ? AND s.admin_id = ? ORDER BY s.student_number`,
         [id, adminId]
-      );
-      return rows;
-    },
-
-    // Partial, case-insensitive name match, optionally within one class
-    findStudents: async (adminId, { name, classId } = {}) => {
-      const conditions = ['s.admin_id = ?'];
-      const params = [adminId];
-      if (name) {
-        conditions.push('s.name LIKE ?');
-        params.push(`%${String(name).replace(/[%_\\]/g, '\\$&')}%`);
-      }
-      if (classId !== undefined) {
-        conditions.push('s.class_id = ?');
-        params.push(requireId(classId, 'class'));
-      }
-      const [rows] = await db.query(
-        `SELECT ${STUDENT_COLUMNS}, c.name AS class_name
-         FROM students s JOIN classes c ON c.id = s.class_id
-         WHERE ${conditions.join(' AND ')}
-         ORDER BY c.name, s.student_number LIMIT ${SEARCH_LIMIT}`,
-        params
       );
       return rows;
     },

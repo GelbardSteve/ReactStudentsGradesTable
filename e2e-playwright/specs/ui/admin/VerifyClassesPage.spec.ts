@@ -1,5 +1,5 @@
 import * as allure from 'allure-js-commons';
-import { test } from '../../fixtures';
+import { test } from '../../../fixtures/ui.fixtures';
 
 test.describe('Classes page', () => {
   test.beforeEach(async () => {

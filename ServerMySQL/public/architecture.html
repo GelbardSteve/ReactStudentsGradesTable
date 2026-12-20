@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Server architecture</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --text: #1d2330; --muted: #5d6675; --line: #d5dae2;
+    --client: #e8f0fe; --http: #fff4e0; --logic: #e9f7ef; --data: #f3ecfb; --ext: #fdecec;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+  main { max-width: 1040px; margin: 0 auto; padding: 32px 20px 48px; }
+  h1 { margin: 0 0 4px; font-size: 26px; }
+  .lead { margin: 0 0 28px; color: var(--muted); }
+  .layer { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .layer > h2 { margin: 0 0 10px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .row { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+  .box { border-radius: 8px; padding: 10px 12px; border: 1px solid rgba(0,0,0,.06); }
+  .box b { display: block; }
+  .box code { font-size: 12.5px; }
+  .box small { color: var(--muted); display: block; margin-top: 2px; }
+  .client { background: var(--client); } .http { background: var(--http); } .logic { background: var(--logic); }
+  .data { background: var(--data); } .ext { background: var(--ext); }
+  .arrow { text-align: center; color: var(--muted); font-size: 13px; padding: 6px 0; }
+  .arrow::before { content: "↓"; display: block; font-size: 20px; line-height: 1; }
+  ul { margin: 6px 0 0; padding-left: 18px; }
+  li { margin: 1px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  td code { white-space: nowrap; }
+  .lock { color: #8a5a00; }
+  section { margin-top: 28px; }
+  section > h2 { font-size: 18px; margin: 0 0 10px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Server architecture</h1>
+  <p class="lead">ServerMySQL: Node.js + Express API for the admin-only grades app. Every request goes from top to bottom.</p>
+
+  <div class="layer">
+    <h2>Clients</h2>
+    <div class="row">
+      <div class="box client"><b>React app</b><small>reactApp, port 3000. Sends <code>Authorization: Bearer &lt;token&gt;</code></small></div>
+      <div class="box client"><b>Playwright E2E tests</b><small>e2e-playwright, use the same API</small></div>
+    </div>
+  </div>
+  <div class="arrow">HTTP / JSON</div>
+
+  <div class="layer">
+    <h2>Express app · index.js (port 4000)</h2>
+    <div class="row">
+      <div class="box http"><b>Startup</b><small>Loads <code>.env</code>, creates a MySQL pool (10 connections)</small></div>
+      <div class="box http"><b>Global middleware</b><small><code>cors()</code>, then <code>express.json()</code></small></div>
+      <div class="box http"><b>requireAdmin</b><small>middleware/requireAdmin.js. Bearer token → live row in <code>sessions</code> → <code>req.adminId</code>. Otherwise 401.</small></div>
+    </div>
+  </div>
+  <div class="arrow">routes</div>
+
+  <div class="layer">
+    <h2>Routes</h2>
+    <div class="row">
+      <div class="box http"><b>Auth</b><code>connectFunctions/auth.js</code><small>Sign up, verify email, log in, log out. bcrypt passwords, 7-day sessions. Runs SQL itself (no service).</small></div>
+      <div class="box http"><b>Classes</b><code>connectFunctions/classes.js</code><small>List, get, create, rename, delete</small></div>
+      <div class="box http"><b>Students</b><code>connectFunctions/students.js</code><small>CRUD, favorites, send grades by email</small></div>
+    </div>
+  </div>
+  <div class="arrow">calls</div>
+
+  <div class="layer">
+    <h2>Business logic</h2>
+    <div class="row">
+      <div class="box logic"><b>classesService</b><code>services/classesService.js</code><small>Checks input, every query filtered by <code>admin_id</code></small></div>
+      <div class="box logic"><b>studentsService</b><code>services/studentsService.js</code><small>Checks input, every query filtered by <code>admin_id</code></small></div>
+      <div class="box logic"><b>ServiceError</b><code>services/ServiceError.js</code><small>One error type → HTTP status + message</small></div>
+    </div>
+  </div>
+  <div class="arrow">SQL and outside services</div>
+
+  <div class="layer">
+    <h2>Data and outside services</h2>
+    <div class="row">
+      <div class="box data"><b>MySQL 8</b><small>Database <code>stevegel_students</code><br>Tables: <code>admins</code>, <code>sessions</code>, <code>classes</code>, <code>students</code></small></div>
+      <div class="box ext"><b>Resend</b><code>lib/mailer.js</code><small>Verification and grades emails. Without <code>RESEND_API_KEY</code> they are printed to the log.</small></div>
+    </div>
+  </div>
+
+  <section>
+    <h2>API routes</h2>
+    <div class="layer">
+      <table>
+        <thead><tr><th>Method</th><th>Path</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr><td>POST</td><td><code>/auth/signup</code></td><td>Create an admin and email a verify link</td></tr>
+          <tr><td>POST</td><td><code>/auth/verify</code></td><td>Activate the account (link valid 24 hours)</td></tr>
+          <tr><td>POST</td><td><code>/auth/resend-verification</code></td><td>Send the verify link again</td></tr>
+          <tr><td>POST</td><td><code>/auth/login</code></td><td>Check the password, return a session token</td></tr>
+          <tr class="lock"><td>GET</td><td><code>/auth/me</code></td><td>Current admin 🔒</td></tr>
+          <tr class="lock"><td>POST</td><td><code>/auth/logout</code></td><td>Delete the session 🔒</td></tr>
+          <tr class="lock"><td>GET · POST</td><td><code>/classes</code></td><td>List or create classes 🔒</td></tr>
+          <tr class="lock"><td>GET · PUT · DELETE</td><td><code>/classes/:id</code></td><td>Get, rename or delete a class 🔒</td></tr>
+          <tr class="lock"><td>GET · POST</td><td><code>/classes/:classId/students</code></td><td>List or add students in a class 🔒</td></tr>
+          <tr class="lock"><td>PUT · DELETE</td><td><code>/students/:id</code></td><td>Update or delete a student 🔒</td></tr>
+          <tr class="lock"><td>POST</td><td><code>/students/:id/favorite</code></td><td>Add or remove a favorite 🔒</td></tr>
+          <tr class="lock"><td>GET</td><td><code>/students/favorites</code></td><td>All favorite students 🔒</td></tr>
+          <tr class="lock"><td>POST</td><td><code>/students/:id/send-grades</code></td><td>Email grades to the student 🔒</td></tr>
+        </tbody>
+      </table>
+      <p class="lead" style="margin:10px 0 0">🔒 = needs a Bearer token (requireAdmin)</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Data safety</h2>
+    <div class="layer">
+      <ul>
+        <li>MySQL has no row-level security, so the API does it: every query has <code>WHERE admin_id = ?</code>, using the id from the token.</li>
+        <li>The client never sends an admin id.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+</body>
+</html>

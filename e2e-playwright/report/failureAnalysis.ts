@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
 import * as allure from 'allure-js-commons';
+import { config } from '../config/config';
 import { GeminiResponse } from '../src/types/interfaces/interfaces';
 
 /*
@@ -11,21 +12,21 @@ import { GeminiResponse } from '../src/types/interfaces/interfaces';
  * Note: on the free tier Google may use the sent content to improve its products - never send secrets.
  */
 
-const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
-const GEMINI_MODEL = process.env.GEMINI_MODEL ?? 'gemini-3.5-flash-lite';
+const GEMINI_API_KEY = config.geminiApiKey;
+const GEMINI_MODEL = config.geminiModel;
 
 // What the AI needs to know about this project to read the test code correctly
 const PROJECT_CONTEXT = `
 - App: admin dashboard for classes and students (React, HashRouter). Login page is "/#/", after login the app goes to "/#/classes".
 - The admin sees and changes only their own classes and students.
 - Tests start already logged in (saved session), except the "auth" project (login tests start logged out).
-- Fixture "user": the VALID credentials of the current project's user.
-- Fixture "api": API client logged in as the current user.
-- Fixtures "testClass" / "classFactory.create()": classes created for this test only (unique "e2e-..." names), deleted after the test.
+- config.user (from .env): the VALID credentials of the test user.
+- Fixture "api": API client logged in as config.user (one per worker).
+- Fixture "testClass": a class created for this test only (unique "e2e-..." name), deleted after the test.
 - Fixture "loginPage": login() fills email + password and clicks Sign In; expectError() checks the alert text.
   An error alert is shown only when login fails ("Invalid email or password").
 - Fixture "testStudent": a student created via API in testClass (grades "Algebra: 92, Geometry: 88"), deleted after the test.
-- Fixture "classesPage": the "My Classes" table; expectClassVisible / expectClassNotListed check rows by class name.
+- Fixture "classesPage": the "My Classes" table; expectClassVisible checks a row by class name.
 - Fixture "studentsPage": a class's students table (/#/classes/<id>): open, expectStudentInTable, openEdit, openGrades, deleteStudentAndConfirm, addToFavorites.
 - Fixtures "editStudentModal" (update name/email/grades), "gradesModal" (grades rows sorted by subject), "favoritesPage" (cards of favorite students).
 `;

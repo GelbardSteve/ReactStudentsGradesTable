@@ -15,3 +15,6 @@ auth.json
 
 # Saved logins per user (specs/auth.setup.ts)
 /.auth/
+
+# JUnit results for Jenkins
+/results/

@@ -1,5 +1,5 @@
 import * as allure from 'allure-js-commons';
-import { test } from '../../fixtures';
+import { test } from '../../../fixtures/ui.fixtures';
 
 test('shows a student added to favorites on the Favorites page', async ({ studentsPage, favoritesPage, testClass, testStudent }) => {
   await allure.epic('Students');

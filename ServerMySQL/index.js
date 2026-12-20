@@ -14,7 +14,6 @@ const app = express();
 const cors = require('cors');
 const getFunc = require('./exportsFunctions');
 const createRequireAdmin = require('./middleware/requireAdmin');
-const mountAi = require('./ai');
 
 if (!process.env.DB_PASSWORD) {
   console.error('Missing DB_PASSWORD. Copy .env.example to .env and fill it in.');
@@ -33,8 +32,6 @@ const mysqlConnection = mysql.createPool({
 const requireAdmin = createRequireAdmin(mysqlConnection);
 
 app.use(cors());
-// Before express.json(): the assistant parses its own, larger request bodies
-mountAi(app, mysqlConnection, requireAdmin);
 app.use(express.json());
 
 mysqlConnection.query('SELECT 1', (err) => {
@@ -47,6 +44,9 @@ mysqlConnection.query('SELECT 1', (err) => {
 
 const PORT = Number(process.env.PORT) || 4000;
 app.listen(PORT, () => console.log(`Express server is running on port ${PORT}`));
+
+// Static page that explains how this server is built
+app.get('/architecture', (req, res) => res.sendFile(path.join(__dirname, 'public', 'architecture.html')));
 
 getFunc.auth(app, mysqlConnection, requireAdmin);
 getFunc.classes(app, mysqlConnection, requireAdmin);
